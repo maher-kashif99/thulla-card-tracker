@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Thulla Tracker">
+<meta name="theme-color" content="#07281b">
+<meta name="description" content="Thulla Card Tracker — track all 52 cards in Thulla/Bhabhi. Tap a card when it is played and always know which cards are still left. Developed By Maher Kashif Ali Purbana.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Thulla Card Tracker — Developed By Maher Kashif Ali Purbana</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(circle at 50% 0%,#116b45,#07281b 78%);color:#fff;min-height:100vh}
+.wrap{max-width:900px;margin:0 auto;padding:18px 16px 28px}
+h1{margin:0;font-size:24px}.sub{font-size:13px;opacity:.75;margin:3px 0 2px}
+.credit{font-size:13px;font-weight:700;color:#f2c14e;margin:0 0 14px}
+.counts{display:flex;gap:10px;margin-bottom:12px}
+.count{flex:1;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.25);border-radius:14px;text-align:center;padding:9px 0}
+.count b{display:block;font-size:24px}.count span{font-size:12px;opacity:.75}
+.row{display:flex;gap:10px;margin-bottom:10px}
+.row button{flex:1;padding:12px 4px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.3);color:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.row button.on{background:#f2c14e;color:#231a00;border-color:#f2c14e}
+.row.filters button{padding:9px 2px;font-size:13px;border-radius:20px}
+.row.filters button.on{background:#fff;color:#231a00;border-color:#fff}
+.suit{margin-top:18px}
+.suithead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.suithead b{font-size:17px}
+.left{background:#f2c14e;color:#231a00;font-size:12px;font-weight:800;padding:4px 12px;border-radius:20px}
+.left.zero{background:#c62828;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(7,1fr)}}
+@media(min-width:860px){.grid{grid-template-columns:repeat(13,1fr)}}
+.card{aspect-ratio:.7;background:#fff;border-radius:10px;border:3px solid transparent;color:#1b1b1f;cursor:pointer;padding:5px 7px;text-align:left;position:relative;box-shadow:0 2px 5px rgba(0,0,0,.35)}
+.card.red{color:#c62828}
+.card .r{font-weight:800;font-size:19px;line-height:1;display:block}
+.card .s{font-size:15px;line-height:1.15;display:block}
+.card .big{font-size:30px;text-align:center;display:block;margin-top:3px}
+.card.out{background:#3a3f3d;color:rgba(255,255,255,.45)}
+.card.out .big{color:rgba(255,255,255,.2)}
+.card.out::after{content:"OUT";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#ff5252;font-weight:900;font-size:15px;letter-spacing:1px;transform:rotate(-20deg)}
+.card.mine{border-color:#f2c14e}
+.card.mine::before{content:"★";position:absolute;top:2px;right:5px;color:#d9a400;font-size:14px}
+.bottom{display:flex;gap:12px;margin-top:22px}
+.bottom button{padding:15px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer}
+#undo{flex:1;background:rgba(0,0,0,.3);color:#fff;border:1px solid rgba(255,255,255,.5)}
+#undo:disabled{opacity:.4}
+#newgame{flex:2;background:#f2c14e;color:#231a00;border:none}
+.hint{font-size:12px;opacity:.7;text-align:center;margin-top:12px;line-height:1.5}
+.footer{text-align:center;margin-top:18px;font-size:13px;font-weight:700;color:#f2c14e}
+.empty{opacity:.55;font-size:13px;padding:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+const SUITS=[["S","Hukam • Spades","♠",0],["H","Paan • Hearts","♥",1],["D","Eent • Diamonds","♦",1],["C","Chirya • Clubs","♣",0]];
+const RANKS=["A","K","Q","J","10","9","8","7","6","5","4","3","2"];
+let state={played:[],mine:[],mode:"played",filter:"all",history:[]};
+try{const s=localStorage.getItem("thulla-tracker");if(s)state=Object.assign(state,JSON.parse(s));}catch(e){}
+function save(){try{localStorage.setItem("thulla-tracker",JSON.stringify(state));}catch(e){}}
+function push(){state.history.push([state.played,state.mine]);if(state.history.length>200)state.history.shift();}
+function tap(id){
+  push();
+  const p=new Set(state.played),m=new Set(state.mine);
+  if(state.mode==="played"){p.has(id)?p.delete(id):(p.add(id),m.delete(id));}
+  else{m.has(id)?m.delete(id):(m.add(id),p.delete(id));}
+  state.played=[...p];state.mine=[...m];save();render();
+}
+function visible(id,p,m){
+  if(state.filter==="remaining")return !p.has(id)&&!m.has(id);
+  if(state.filter==="played")return p.has(id);
+  if(state.filter==="mine")return m.has(id);
+  return true;
+}
+function render(){
+  const p=new Set(state.played),m=new Set(state.mine);
+  let h=`<h1>♠ Thulla Card Tracker</h1><div class="sub">Bhabhi • 52 cards • never forget a played card</div>
+  <div class="credit">Developed By Maher Kashif Ali Purbana</div>
+  <div class="counts">
+    <div class="count"><b style="color:#7be0a3">${52-p.size-m.size}</b><span>Remaining</span></div>
+    <div class="count"><b style="color:#ff8a80">${p.size}</b><span>Played</span></div>
+    <div class="count"><b style="color:#f2c14e">${m.size}</b><span>My Cards</span></div>
+  </div>
+  <div class="row">
+    <button class="${state.mode==='played'?'on':''}" onclick="state.mode='played';save();render()">▶ Played</button>
+    <button class="${state.mode==='mine'?'on':''}" onclick="state.mode='mine';save();render()">★ My Cards</button>
+  </div>
+  <div class="row filters">
+    ${[["all","All 52"],["remaining","Remaining"],["played","Played"],["mine","My Cards"]].map(([k,l])=>
+      `<button class="${state.filter===k?'on':''}" onclick="state.filter='${k}';save();render()">${l}</button>`).join("")}
+  </div>`;
+  for(const [sid,name,sym,red] of SUITS){
+    const left=RANKS.filter(r=>!p.has(sid+"-"+r)&&!m.has(sid+"-"+r)).length;
+    const cards=RANKS.filter(r=>visible(sid+"-"+r,p,m));
+    h+=`<div class="suit"><div class="suithead"><b>${sym} ${name}</b><span class="left ${left===0?'zero':''}">${left===0?'Finished':left+' left'}</span></div>`;
+    if(!cards.length)h+=`<div class="empty">No cards here in this filter.</div>`;
+    else{
+      h+=`<div class="grid">`;
+      for(const r of cards){
+        const id=sid+"-"+r;
+        h+=`<button class="card ${red?'red':''} ${p.has(id)?'out':''} ${m.has(id)?'mine':''}" onclick="tap('${id}')"><span class="r">${r}</span><span class="s">${sym}</span><span class="big">${sym}</span></button>`;
+      }
+      h+=`</div>`;
+    }
+    h+=`</div>`;
+  }
+  h+=`<div class="bottom">
+    <button id="undo" ${state.history.length?'':'disabled'} onclick="undo()">Undo</button>
+    <button id="newgame" onclick="newGame()">New Game</button>
+  </div>
+  <div class="hint">Before the game, mark your 13 cards in My Cards mode. Then in Played mode, tap every card as it is thrown.<br>iPhone/iPad: open in Safari, tap Share, then "Add to Home Screen". After the first load it also works offline.</div>
+  <div class="footer">Developed By Maher Kashif Ali Purbana</div>`;
+  document.getElementById("app").innerHTML=h;
+}
+function undo(){
+  const last=state.history.pop();if(!last)return;
+  state.played=last[0];state.mine=last[1];save();render();
+}
+function newGame(){
+  if(!confirm("Start a new game? All marked cards will be cleared."))return;
+  push();state.played=[];state.mine=[];state.filter="all";save();render();
+}
+render();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+</script>
+</body>
+</html>
